@@ -1,0 +1,27 @@
+# Kubernetes Config Repository
+
+# Dependencies
+node_modules/
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Backup files
+*.bak
+*~
+
+# Generated files
+*.generated.yaml

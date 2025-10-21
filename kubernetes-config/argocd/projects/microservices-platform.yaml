@@ -1,0 +1,75 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: microservices-platform
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: microservices-platform
+spec:
+  description: Project for managing microservices platform applications
+  sourceRepos:
+  - https://github.com/YOUR_USERNAME/kubernetes-config.git
+  destinations:
+  - namespace: '*-dev'
+    server: https://kubernetes.default.svc
+  - namespace: '*-stage'
+    server: https://kubernetes.default.svc
+  - namespace: '*-prod'
+    server: https://kubernetes.default.svc
+  clusterResourceWhitelist:
+  - group: ''
+    kind: Namespace
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: ConfigMap
+  - group: ''
+    kind: Secret
+  - group: ''
+    kind: Service
+  - group: ''
+    kind: ServiceAccount
+  - group: apps
+    kind: Deployment
+  - group: apps
+    kind: StatefulSet
+  - group: apps
+    kind: DaemonSet
+  - group: networking.k8s.io
+    kind: Ingress
+  - group: networking.k8s.io
+    kind: NetworkPolicy
+  - group: autoscaling
+    kind: HorizontalPodAutoscaler
+  - group: policy
+    kind: PodDisruptionBudget
+  roles:
+  - name: dev-team
+    description: Development team access
+    policies:
+    - p, proj:microservices-platform:dev-team, applications, get, microservices-platform/*, allow
+    - p, proj:microservices-platform:dev-team, applications, sync, microservices-platform/*-dev, allow
+    - p, proj:microservices-platform:dev-team, applications, action/*, microservices-platform/*-dev, allow
+    - p, proj:microservices-platform:dev-team, logs, get, microservices-platform/*-dev, allow
+    - p, proj:microservices-platform:dev-team, exec, create, microservices-platform/*-dev, deny
+    groups:
+    - microservices:dev-team
+  - name: ops-team
+    description: Operations team access
+    policies:
+    - p, proj:microservices-platform:ops-team, applications, *, microservices-platform/*, allow
+    - p, proj:microservices-platform:ops-team, logs, get, microservices-platform/*, allow
+    - p, proj:microservices-platform:ops-team, exec, create, microservices-platform/*, allow
+    groups:
+    - microservices:ops-team
+  - name: stage-deployer
+    description: Stage environment deployment access
+    policies:
+    - p, proj:microservices-platform:stage-deployer, applications, get, microservices-platform/*, allow
+    - p, proj:microservices-platform:stage-deployer, applications, sync, microservices-platform/*-stage, allow
+    - p, proj:microservices-platform:stage-deployer, applications, action/*, microservices-platform/*-stage, allow
+    groups:
+    - microservices:stage-deployer

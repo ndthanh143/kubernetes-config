@@ -1,0 +1,84 @@
+name: Validate Manifests
+
+on:
+  push:
+    paths:
+    - 'apps/**'
+    - 'argocd/**'
+    branches: [ main, develop ]
+  pull_request:
+    paths:
+    - 'apps/**'
+    - 'argocd/**'
+    branches: [ main, develop ]
+
+jobs:
+  validate-manifests:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup Kustomize
+      uses: imranismail/setup-kustomize@v2
+
+    - name: Setup kubectl
+      uses: azure/setup-kubectl@v3
+      with:
+        version: 'v1.28.0'
+
+    - name: Find and validate all applications
+      run: |
+        echo "Found applications:"
+        find apps -type d -name "overlays" | while read overlay_dir; do
+          app_name=$(echo $overlay_dir | cut -d'/' -f2)
+          echo "- $app_name"
+          
+          find $overlay_dir -mindepth 1 -maxdepth 1 -type d | while read env_dir; do
+            env_name=$(basename $env_dir)
+            echo "  Validating $app_name/$env_name..."
+            
+            # Build with Kustomize
+            kustomize build $env_dir > /tmp/${app_name}-${env_name}-manifests.yaml
+            
+            # Validate with kubectl
+            kubectl --dry-run=client --validate=true apply -f /tmp/${app_name}-${env_name}-manifests.yaml
+            
+            echo "  ✅ $app_name/$env_name validation passed"
+          done
+        done
+
+    - name: Validate ArgoCD resources
+      run: |
+        echo "Validating ArgoCD resources..."
+        find argocd -name "*.yaml" -type f | while read file; do
+          echo "  Validating $file..."
+          kubectl --dry-run=client --validate=true apply -f $file
+        done
+        echo "✅ ArgoCD resources validation passed"
+
+    - name: Check for required files
+      run: |
+        echo "Checking application structure..."
+        find apps -type d -name "base" | while read base_dir; do
+          app_name=$(echo $base_dir | cut -d'/' -f2)
+          
+          # Check required base files
+          required_files=("deployment.yaml" "service.yaml" "configmap.yaml" "kustomization.yaml")
+          for file in "${required_files[@]}"; do
+            if [[ ! -f "$base_dir/$file" ]]; then
+              echo "❌ Missing required file: $base_dir/$file"
+              exit 1
+            fi
+          done
+          
+          # Check overlays
+          overlay_dir="apps/$app_name/overlays"
+          if [[ ! -d "$overlay_dir" ]]; then
+            echo "❌ Missing overlays directory: $overlay_dir"
+            exit 1
+          fi
+          
+          echo "✅ $app_name structure is valid"
+        done

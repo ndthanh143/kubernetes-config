@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: nestjs-app-stage
+  labels:
+    name: nestjs-app-stage
+    environment: stage
+    app: nestjs-app

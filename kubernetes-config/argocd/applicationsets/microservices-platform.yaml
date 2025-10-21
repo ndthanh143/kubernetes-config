@@ -1,0 +1,49 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: microservices-platform
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: microservices-platform
+spec:
+  generators:
+  - git:
+      repoURL: https://github.com/YOUR_USERNAME/kubernetes-config.git
+      revision: HEAD
+      directories:
+      - path: apps/*/overlays/*
+  template:
+    metadata:
+      name: '{{path[1]}}-{{path[3]}}'
+      namespace: argocd
+      labels:
+        app.kubernetes.io/name: '{{path[1]}}'
+        environment: '{{path[3]}}'
+        managed-by: argocd
+      annotations:
+        argocd.argoproj.io/sync-wave: "1"
+    spec:
+      project: microservices-platform
+      source:
+        repoURL: https://github.com/YOUR_USERNAME/kubernetes-config.git
+        targetRevision: HEAD
+        path: '{{path}}'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: '{{path[1]}}-{{path[3]}}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+          allowEmpty: false
+        syncOptions:
+        - CreateNamespace=true
+        - PrunePropagationPolicy=foreground
+        - PruneLast=true
+        retry:
+          limit: 5
+          backoff:
+            duration: 5s
+            factor: 2
+            maxDuration: 3m
+      revisionHistoryLimit: 10
